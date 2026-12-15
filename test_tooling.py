@@ -493,6 +493,16 @@ def test_deploy(
                 'tofu -chdir=deploys/fqdn/terraform init',
             ),
         ),
+        (
+            ('wriggle',),
+            ('show', 'wriggle', 'toolbump', '-json', 'retire.tfplan'),
+            (
+                'python -m helicopyter --format_with=tofu wriggle',
+                'tofu -chdir=deploys/wriggle/terraform init',
+                'tofu -chdir=deploys/wriggle/terraform workspace select -or-create toolbump',
+                'tofu toolbump -chdir=deploys/wriggle/terraform show -json retire.tfplan',
+            ),
+        ),
         (('speedrun', 'wriggle'), ('init', 'main'), None),
         (('wriggle',), ('init', 'default'), None),
         (('wriggle',), ('apply',), None),
@@ -509,7 +519,7 @@ def test_tact(
         mock_executable(
             executable,
             f"""
-            printf '{executable} %s%s\\n' "${{TF_WORKSPACE+$TF_WORKSPACE }}" "$*" >> calls
+            printf '{executable} %s%s\\n' "${{TF_WORKSPACE+$TF_WORKSPACE }}" "$*" | tee -a calls
             """,
         )
     mock_executable('mise', 'echo stub')
@@ -523,8 +533,9 @@ def test_tact(
             check_call(command, cwd=tmp_path, env=environment)
         assert not (tmp_path / 'calls').exists()
     else:
-        check_call(command, cwd=tmp_path, env=environment)
+        output = check_output(command, cwd=tmp_path, env=environment, text=True)
         assert tuple((tmp_path / 'calls').read_text().splitlines()) == calls
+        assert output.splitlines() == [calls[1] if arguments[0] == 'init' else calls[-1]]
 
 
 @mark.parametrize(
