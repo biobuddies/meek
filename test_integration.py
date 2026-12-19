@@ -243,9 +243,7 @@ def test_new_repository_not_django(
             'mise deploy $ENVI\n'
         ),
     }
-    assert (
-        'prod:$expected origin HEAD:refs/heads/prod' in steps[6]['run']
-    )
+    assert 'prod:$expected origin HEAD:refs/heads/prod' in steps[6]['run']
 
 
 def test_new_repository_yes_django(
@@ -359,9 +357,7 @@ def test_new_repository_publishes_to_pypi(
             'mise deploy $ENVI\n'
         ),
     }
-    assert (
-        'prod:$expected origin HEAD:refs/heads/prod' in steps[6]['run']
-    )
+    assert 'prod:$expected origin HEAD:refs/heads/prod' in steps[6]['run']
 
     assert_mise = load_toml(tmp_path / '.config' / 'mise.toml')
     assert assert_mise('tasks.deploy.run').endswith(
