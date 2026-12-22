@@ -1,6 +1,5 @@
 """Formatting and rendering fixture tests."""
 
-import stat
 from collections.abc import Iterable
 from configparser import ConfigParser
 from json import loads as load_json
@@ -9,7 +8,6 @@ from pathlib import Path
 from shlex import quote
 from subprocess import call, check_call, run
 from tempfile import TemporaryDirectory
-from textwrap import dedent
 from tomllib import loads
 
 import django
@@ -19,6 +17,7 @@ from jinja2 import Environment, FileSystemLoader
 from pytest import mark
 
 from meek import hash_jinja
+from testing import write_mock_executable
 
 TEMPLATE_PATHS = tuple(sorted(Path(__file__).parent.glob('*/1-unformatted-template.*')))
 CONTEXT = {
@@ -39,13 +38,6 @@ CONTEXT = {
     'search_var': 'q',
     'show_result_count': True,
 }
-
-
-def write_mock_executable(path: Path, body: str) -> None:
-    path.write_text(
-        '#!/usr/bin/env bash\nset -o errexit -o nounset -o pipefail\n' + dedent(body).lstrip()
-    )
-    path.chmod(path.stat().st_mode | stat.S_IEXEC)
 
 
 def quote_paths(paths: Iterable[Path]) -> str:
