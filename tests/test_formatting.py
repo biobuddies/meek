@@ -140,6 +140,38 @@ def test_formatting_renderings():
             )
 
 
+def test_autoformat_toml(tmp_path: Path):
+    with TemporaryDirectory(dir='.') as directory:
+        configuration = Path(directory) / 'mise.toml'
+        configuration.write_text(
+            '[tasks.example]\n'
+            "run='''\n#!/usr/bin/env bash\nif true;then echo ok;\nfi\n'''\n"
+            '[tasks.other]\n'
+            'run="""\n#!/usr/bin/env python\nprint( 42 )\n"""\n'
+        )
+        write_mock_executable(
+            tmp_path / 'git',
+            f"""
+            if [[ $1 == grep ]]; then
+                echo {quote(str(configuration))}
+            else
+                exec /usr/bin/git "$@"
+            fi
+            """,
+        )
+        for _ in range(2):
+            check_call(
+                ['mise', 'autoformat-toml'],
+                env={**environ, 'PATH': f'{tmp_path}:{environ["PATH"]}'},
+            )
+            assert configuration.read_text() == (
+                '[tasks.example]\n'
+                "run = '''\n#!/usr/bin/env bash\nif true; then\n    echo ok\nfi\n'''\n"
+                '[tasks.other]\n'
+                'run = """\n#!/usr/bin/env python\nprint( 42 )\n"""\n'
+            )
+
+
 def test_formatting_templates():
     with TemporaryDirectory(dir='.') as temporary_directory, TemporaryDirectory() as mock_directory:
         template_paths = [
