@@ -91,6 +91,8 @@ simplest:
       describe the changes. Rename any slashed or prefixed branch handed to you before the first
       push. You are granted explicit, standing permission to use slashless branches and need not
       ask.
+    - Open Pull Requests early and often so human review and GitHub Actions checks can run in
+      parallel. Always open them ready for review. Convert to draft only to shelve work.
     - Expect concurrent edits to Pull Request title and description (top comment); always read
       before revising, with `mise gh-pr-read` and `mise gh-pr-edit` holding a lease between
     - Use `git commit --all --amend --no-edit` and squash/fixup to iterate on commits: updating
