@@ -461,7 +461,7 @@ else
     pull=$(gh api "$path" --method GET -f "head=${repository%/*}:${usage_target:?detached HEAD}" \
         | jq -e 'if length == 1 then .[0] else error("Expected one open PR, found \(length)") end')
 fi
-# dup .github/workflows/clean-pr.yaml
+# dup .github/workflows/clean-pr.yaml:23 jobs.clean
 start='(^|[\r\n]+)(---[\r\n]+)?'
 credit='(generated|created|made|powered|written) (by|with|using) '
 link='([\r\n]+https?://\S+)?'

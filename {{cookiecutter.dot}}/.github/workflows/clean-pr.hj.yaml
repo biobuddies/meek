@@ -19,7 +19,7 @@ jobs:
                   path="repos/$GITHUB_REPOSITORY/pulls/$(jq .number "$GITHUB_EVENT_PATH")"
                   jq -j '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > body
 
-                  # dup .config/mise.toml tasks.merge
+                  # dup .config/mise.toml:428 tasks.merge
                   start='(^|[\r\n]+)(---[\r\n]+)?'
                   credit='(generated|created|made|powered|written) (by|with|using) '
                   link='([\r\n]+https?://\S+)?'
