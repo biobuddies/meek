@@ -28,12 +28,12 @@ jobs:
                   # 🤖 Generated with [Claude Code](https://claude.com/claude-code)
                   #
                   # https://claude.ai/code/session_01TestSession123456789XY
-                  sed -Ez '
-                      :again
-                      s@(^|[\r\n]+)---\r?\n_Generated [^\n]*Claude Code[^\n]*\s*$@@
-                      s@(^|[\r\n]+)🤖 [^\n]*Claude Code[^\n]*[\r\n]+https://claude\.ai/\S+\s*$@@
-                      t again
-                  ' body > cleaned
+                  clean_body() {
+                  #% filter indent(22, true) %#
+                  #% include '.config/clean-pr.bash' %#
+                  #% endfilter %#
+                  }
+                  clean_body < body > cleaned
 
                   if ! cmp -s body cleaned; then
                       gh api "$path" | jq -j '.body // ""' > current

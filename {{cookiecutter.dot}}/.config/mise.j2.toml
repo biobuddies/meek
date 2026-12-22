@@ -430,6 +430,40 @@ done
 exit $return_code
 """
 
+[tasks.merge]
+description = 'Squash a PR by number or branch, stripping promotional footers'
+quiet = true
+usage = '''
+arg "[target]" help="PR number or head branch (default: current branch)"
+flag "-R --repo <repository>" help="OWNER/REPO (default: origin)"
+'''
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+repository=${usage_repo:-${GH_REPO:-}}
+if [[ ! $repository ]]; then
+    repository=$(git remote get-url origin | sed -E 's,.*[:/]([^/]+/[^/]+)$,\1,; s,\.git$,,')
+fi
+path=repos/$repository/pulls
+if [[ ${usage_target:-} =~ ^[0-9]+$ ]]; then
+    pull=$(gh api "$path/$usage_target")
+else
+    branch=${usage_target:-$(git branch --show-current)}
+    pull=$(gh api "$path" --method GET -f "head=${repository%/*}:${branch:?detached HEAD}" |
+        jq -e 'if length == 1 then .[0] else error("Expected one open PR, found \(length)") end')
+fi
+number=$(jq -er '.number' <<<"$pull")
+metadata=$(jq -ce '{number, title, sha: .head.sha} | select(.sha and .title)' <<<"$pull")
+payload=$(jq -j '.body // ""' <<<"$pull" | bash .config/clean-pr.bash |
+    jq -Rs --argjson pull "$metadata" '{
+        merge_method: "squash",
+        sha: $pull.sha,
+        commit_title: "\($pull.title) (#\($pull.number))",
+        commit_message: .
+    }')
+gh api "$path/$number/merge" --method PUT --input - <<<"$payload"
+'''
+
 [tasks.check-branch]
 run = """
 #!/usr/bin/env bash
