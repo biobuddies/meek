@@ -394,7 +394,7 @@ exit $return_code
 """
 
 [tasks.merge]
-description = 'Squash a PR by number or branch, stripping promotional footers'
+description = 'Cleanly squash and merge GitHub pull request by number or branch'
 quiet = true
 usage = '''
 arg "[target]" help="PR number or head branch (default: current branch)"
