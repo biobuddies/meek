@@ -169,9 +169,7 @@ git restore
 git switch
 mise gh-pr-edit body 1 LEASE < body.md  # or title; LEASE from gh-pr-read
 mise gh-pr-read title 1  # or body; stdout content, stderr lease
-mise merge  # squash the current branch’s PR without promotional footers
-mise merge 42  # by PR number
-mise merge --repo owner/project feature
+mise merge  # squash current PR or specify a PR number or branch, optionally --repo OWNER/REPO
 mise pre-commit-all
 mise test
 ```
