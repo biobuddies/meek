@@ -1,4 +1,4 @@
-"""Format multiline Bash run scripts in mise configurations and templates."""
+"""Format multiline BASH run scripts in Mise configurations and templates."""
 
 from pathlib import Path
 from re import Match, sub
