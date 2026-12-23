@@ -34,3 +34,7 @@ JSON has no comments for hash Jinja to hide in.
 7. Lock down: environment `main` on the PyPI publisher, and `main`-only deployment branches on
    the GitHub `main` environment
 8. Cleanup: once `git grep -i measles` comes up empty everywhere, drop the `moved` block
+
+## Split `test_tooling.py`
+
+Follow the inline TODOs in `test_tooling.py` to separate project setup and delivery tests.

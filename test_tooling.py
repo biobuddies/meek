@@ -1,16 +1,15 @@
 """Integration tests for tools and configuration."""
 
-import stat
 import sys
 import tomllib
+from collections.abc import Callable
 from io import BytesIO
 from json import loads
 from os import environ, getenv
 from pathlib import Path
 from re import match
+from shlex import quote
 from subprocess import DEVNULL, STDOUT, CalledProcessError, check_call, check_output, run
-from tempfile import TemporaryDirectory
-from textwrap import dedent
 from types import SimpleNamespace
 from typing import Any
 from urllib.error import HTTPError
@@ -120,6 +119,7 @@ def test_giha_override(suffix: str):
     assert check_output(['mise', 'giha'], env={**environ, 'GIHA': value}) == f'{value}\n'.encode()
 
 
+# TODO: Move verbatim_mise_task and replaced_mise_task to conftest.py as fixtures when shared.
 def verbatim_mise_task(name: str) -> str:
     return loads(check_output(['mise', 'tasks', 'info', name, '--json']))['run'][0].replace(
         '\\n', '\n'
@@ -134,8 +134,8 @@ def replaced_mise_task(name: str, replacements: dict[str, str]) -> str:
     return task
 
 
-def tabr_with_local_flan(**replacements: str) -> str:
-    tabr = replaced_mise_task('tabr', {'mise flan TABR': 'flan TABR', **replacements})
+def tabr_with_local_flan(**kwargs: str) -> str:
+    tabr = replaced_mise_task('tabr', {'mise flan TABR': 'flan TABR', **kwargs})
     return f'flan() {{\n{verbatim_mise_task("flan")}\n}}\n{tabr}'
 
 
@@ -169,11 +169,12 @@ def test_tabr(git_describe: str, tabr: str):
     )
 
 
-def test_checkout(tmp_path: Path):
+# TODO: Move checkout to test_setup.py.
+def test_checkout(mock_executable: Callable[[str, str], None], tmp_path: Path):
     checkout = tomllib.loads((Path(__file__).parent / '.config/mise.toml').read_text())['tasks'][
         'checkout'
     ]['run']
-    write_mock_executable(tmp_path / 'mise', 'echo $ENVI')
+    mock_executable('mise', 'echo $ENVI')
     git = ['git', '-c', 'user.email=test@example.com', '-c', 'user.name=Test']
     for repository in ('org/required', 'org/extra', 'org/nested', 'biobuddies/meek'):
         source = tmp_path / 'source' / repository
@@ -257,6 +258,7 @@ def test_tabr_prefers_latest_tag(tmp_path: Path):
     )
 
 
+# TODO: Move Cookiecutter template selection to test_setup.py.
 @mark.parametrize(
     'case',
     (
@@ -371,20 +373,16 @@ def test_fqdn(tmp_path: Path, tabr: str, domain: str, fqdn: str):
 # (5+ letter) line keepers
 
 
-def write_mock_executable(path: Path, body: str) -> None:
-    path.write_text(
-        '#!/usr/bin/env bash\nset -o errexit -o nounset -o pipefail\n' + dedent(body).lstrip()
-    )
-    path.chmod(path.stat().st_mode | stat.S_IEXEC)
-
-
+# TODO: Move build, deploy, and tact to test_delivery.py.
 @mark.parametrize('docker_files', ((), ('Dockerfile',), ('Dockerfile', 'compose.yaml')))
-def test_build(tmp_path: Path, docker_files: tuple[str, ...]):
+def test_build(
+    mock_executable: Callable[[str, str], None], tmp_path: Path, docker_files: tuple[str, ...]
+):
     calls = tmp_path / 'calls'
     environment = {'CALLS': str(calls), 'PATH': f'{tmp_path}:{environ["PATH"]}'}
     for executable in ('docker', 'uv'):
-        write_mock_executable(
-            tmp_path / executable,
+        mock_executable(
+            executable,
             f"""
             printf '{executable} %s\\n' "$*" >> "$CALLS"
             if [[ {executable} == uv && ${{1-}} == build ]]; then
@@ -415,9 +413,11 @@ def test_build(tmp_path: Path, docker_files: tuple[str, ...]):
     ('environment', 'calls'),
     (('main', ['uv publish --trusted-publishing always']), ('some-cool-feature', [])),
 )
-def test_deploy(tmp_path: Path, environment: str, calls: list[str]):
+def test_deploy(
+    mock_executable: Callable[[str, str], None], tmp_path: Path, environment: str, calls: list[str]
+):
     log = tmp_path / 'calls'
-    write_mock_executable(tmp_path / 'uv', '''printf 'uv %s\\n' "$*" >> "$CALLS"''')
+    mock_executable('uv', '''printf 'uv %s\\n' "$*" >> "$CALLS"''')
     check_call(
         ['/usr/bin/env', 'bash', '-c', verbatim_mise_task('deploy'), 'deploy', environment],
         cwd=tmp_path,
@@ -499,19 +499,20 @@ def test_deploy(tmp_path: Path, environment: str, calls: list[str]):
     ),
 )
 def test_tact(
+    mock_executable: Callable[[str, str], None],
     tmp_path: Path,
     conas: tuple[str, ...],
     arguments: tuple[str, ...],
     calls: tuple[str, ...] | None,
 ):
     for executable in ('python', 'tofu'):
-        write_mock_executable(
-            tmp_path / executable,
+        mock_executable(
+            executable,
             f"""
             printf '{executable} %s%s\\n' "${{TF_WORKSPACE+$TF_WORKSPACE }}" "$*" >> calls
             """,
         )
-    write_mock_executable(tmp_path / 'mise', 'echo stub')
+    mock_executable('mise', 'echo stub')
     for cona in conas:
         (tmp_path / 'deploys' / cona / 'terraform').mkdir(parents=True)
     command = ['/usr/bin/env', 'bash', '-c', verbatim_mise_task('tact'), 'tact', *arguments]
@@ -636,9 +637,16 @@ def test_run_on_sources(tmp_path: Path):
     ) == {'speedrun/__init__.py'}
 
 
+# TODO: Move release to test_delivery.py.
 @mark.parametrize('week', (0, 9, 10, 34))
 @mark.parametrize(('latest', 'release'), (('', 1), ('8', 9), ('9', 10)))
-def test_release(tmp_path: Path, week: int, latest: str, release: int):
+def test_release(
+    mock_executable: Callable[[str, str], None],
+    tmp_path: Path,
+    week: int,
+    latest: str,
+    release: int,
+):
     calls = tmp_path / 'calls'
     environment = {
         'CALLS': str(calls),
@@ -646,16 +654,16 @@ def test_release(tmp_path: Path, week: int, latest: str, release: int):
         'PATH': f'{tmp_path}:{environ["PATH"]}',
         'WEEK': str(week),
     }
-    write_mock_executable(
-        tmp_path / 'date',
+    mock_executable(
+        'date',
         """
         [[ $* == '-u +v%Y.%-U.' ]]
         echo "v2026.$WEEK." # Sunday-based week number
         """,
     )
-    write_mock_executable(tmp_path / 'gh', '''printf 'gh %s\n' "$*" >> "$CALLS"''')
-    write_mock_executable(
-        tmp_path / 'git',
+    mock_executable('gh', '''printf 'gh %s\n' "$*" >> "$CALLS"''')
+    mock_executable(
+        'git',
         """
         if [[ $1 == fetch ]]; then
             printf 'git %s\n' "$*" >> "$CALLS"
@@ -684,6 +692,7 @@ def test_release(tmp_path: Path, week: int, latest: str, release: int):
 # Line changers
 
 
+# TODO: Move .gitignore generation tests and their fixture to test_setup.py.
 @fixture
 def gitignore_request(monkeypatch: MonkeyPatch) -> SimpleNamespace:
     captured_request = SimpleNamespace(request=None)
@@ -761,6 +770,7 @@ def test_typos():
         output_path.unlink(missing_ok=True)
 
 
+# TODO: Move Python and Rust configuration and both hook tests to test_setup.py.
 def test_python_version():
     template = Path(__file__).parent / '{{cookiecutter.dot}}'
     context = {'CONA': 'speedrun', 'cookiecutter': SimpleNamespace(python_version='3.13')}
@@ -809,7 +819,7 @@ def test_mise_postinstall_is_posix(terraform: bool):
     run(['shellcheck', '--shell=sh', '-'], check=True, input=hook, text=True)
 
 
-def test_post_gen_project_bash(tmp_path: Path):
+def test_post_gen_project_bash(mock_executable: Callable[[str, str], None], tmp_path: Path):
     hook = (
         Environment(autoescape=False)  # noqa: S701
         .from_string((Path(__file__).parent / 'hooks' / 'post_gen_project.j2.bash').read_text())
@@ -823,8 +833,8 @@ def test_post_gen_project_bash(tmp_path: Path):
     (tmp_path / '.github').mkdir()
     (tmp_path / 'CONTRIBUTING.md').write_text('')
     (tmp_path / 'pypi_compatible_build.py').write_text('')
-    write_mock_executable(
-        tmp_path / 'uv',
+    mock_executable(
+        'uv',
         """
             mkdir -p config
             touch manage.py
@@ -857,23 +867,17 @@ def test_post_gen_project_bash(tmp_path: Path):
         assert (tmp_path / link).readlink() == Path(target)
 
 
-def test_end_of_file_fixer():
-    test_path = Path('test.sed')
-    try:
-        test_path.write_text('s/old/new/\n\n')
-        with TemporaryDirectory() as tmpdir:
-            mock_git = Path(tmpdir) / 'git'
-            mock_git.write_text(f'#!/usr/bin/env bash\necho {test_path}\n')
-            mock_git.chmod(mock_git.stat().st_mode | stat.S_IEXEC)
-            with raises(CalledProcessError):
-                check_output(
-                    ['mise', 'end-of-file-fixer'],
-                    env={
-                        'AUTOFORMAT_EXCLUDES': '',
-                        'HOME': environ['HOME'],
-                        'PATH': f'{tmpdir}:{environ["PATH"]}',
-                    },
-                )
-        assert test_path.read_text() == 's/old/new/\n'
-    finally:
-        test_path.unlink(missing_ok=True)
+def test_end_of_file_fixer(mock_executable: Callable[[str, str], None], tmp_path: Path):
+    test_path = tmp_path / 'test.sed'
+    test_path.write_text('s/old/new/\n\n')
+    mock_executable('git', f'echo {quote(str(test_path))}')
+    with raises(CalledProcessError):
+        check_output(
+            ['mise', 'end-of-file-fixer'],
+            env={
+                'AUTOFORMAT_EXCLUDES': '',
+                'HOME': environ['HOME'],
+                'PATH': f'{tmp_path}:{environ["PATH"]}',
+            },
+        )
+    assert test_path.read_text() == 's/old/new/\n'

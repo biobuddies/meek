@@ -17,7 +17,7 @@ from ruamel.yaml.comments import CommentedMap
 from yaml import safe_dump
 
 
-def downstream_environment(directory: Path, **overrides: str) -> dict[str, str]:
+def downstream_environment(directory: Path, **kwargs: str) -> dict[str, str]:
     """Specify every variable passed to mise."""
     home = Path.home()
     cache = Path(getenv('XDG_CACHE_HOME', home / '.cache'))
@@ -63,7 +63,7 @@ def downstream_environment(directory: Path, **overrides: str) -> dict[str, str]:
         'NPM_CONFIG_CACHE': str(home / '.npm'),
         'RUSTUP_HOME': str(home / '.rustup'),
         'UV_CACHE_DIR': str(cache / 'uv'),
-        **overrides,
+        **kwargs,
     }
 
 

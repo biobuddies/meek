@@ -1,7 +1,6 @@
 """Formatting and rendering fixture tests."""
 
-import stat
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from configparser import ConfigParser
 from json import loads as load_json
 from os import environ
@@ -9,7 +8,6 @@ from pathlib import Path
 from shlex import quote
 from subprocess import call, check_call, run
 from tempfile import TemporaryDirectory
-from textwrap import dedent
 from tomllib import loads
 
 import django
@@ -39,13 +37,6 @@ CONTEXT = {
     'search_var': 'q',
     'show_result_count': True,
 }
-
-
-def write_mock_executable(path: Path, body: str) -> None:
-    path.write_text(
-        '#!/usr/bin/env bash\nset -o errexit -o nounset -o pipefail\n' + dedent(body).lstrip()
-    )
-    path.chmod(path.stat().st_mode | stat.S_IEXEC)
 
 
 def quote_paths(paths: Iterable[Path]) -> str:
@@ -140,16 +131,48 @@ def test_formatting_renderings():
             )
 
 
-def test_formatting_templates():
-    with TemporaryDirectory(dir='.') as temporary_directory, TemporaryDirectory() as mock_directory:
+def test_autoformat_toml(mock_executable: Callable[[str, str], None], tmp_path: Path):
+    with TemporaryDirectory(dir='.') as directory:
+        configuration = Path(directory) / 'mise.toml'
+        configuration.write_text(
+            '[tasks.example]\n'
+            "run='''\n#!/usr/bin/env bash\nif true;then echo ok;\nfi\n'''\n"
+            '[tasks.other]\n'
+            'run="""\n#!/usr/bin/env python\nprint( 42 )\n"""\n'
+        )
+        mock_executable(
+            'git',
+            f"""
+            if [[ $1 == grep ]]; then
+                echo {quote(str(configuration))}
+            else
+                exec /usr/bin/git "$@"
+            fi
+            """,
+        )
+        for _ in range(2):
+            check_call(
+                ['mise', 'autoformat-toml'],
+                env={**environ, 'PATH': f'{tmp_path}:{environ["PATH"]}'},
+            )
+            assert configuration.read_text() == (
+                '[tasks.example]\n'
+                "run = '''\n#!/usr/bin/env bash\nif true; then\n    echo ok\nfi\n'''\n"
+                '[tasks.other]\n'
+                'run = """\n#!/usr/bin/env python\nprint( 42 )\n"""\n'
+            )
+
+
+def test_formatting_templates(tmp_path: Path, mock_executable: Callable[[str, str], None]):
+    with TemporaryDirectory(dir='.') as temporary_directory:
         template_paths = [
             Path(temporary_directory) / path.parent.name / path.name for path in TEMPLATE_PATHS
         ]
         for source_path, template_path in zip(TEMPLATE_PATHS, template_paths, strict=True):
             template_path.parent.mkdir()
             template_path.write_bytes(source_path.read_bytes())
-        write_mock_executable(
-            Path(mock_directory) / 'git',
+        mock_executable(
+            'git',
             f"""
             case " $* " in
             *' *.css '*) exit ;;
@@ -174,7 +197,7 @@ def test_formatting_templates():
                 **environ,
                 'ENVI': 'test',
                 'GITHUB_HEAD_REF': 'formatter-fixtures',
-                'PATH': f'{mock_directory}:{environ["PATH"]}',
+                'PATH': f'{tmp_path}:{environ["PATH"]}',
             },
         )
         for source_path, template_path in zip(TEMPLATE_PATHS, template_paths, strict=True):
