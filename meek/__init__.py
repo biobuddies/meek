@@ -150,7 +150,7 @@ class Meek(Extension):
         )
         get_template = environment.get_template
 
-        def get_hash_or_curly_template(name: str, *args: Any, **kwargs: Any) -> Template:
+        def inner(name: str, *args: Any, **kwargs: Any) -> Template:
             if '.hj.' not in name:
                 return get_template(name, *args, **kwargs)
             # Overlay late: extensions load after __init__, and cookiecutter sets loader later still
@@ -158,7 +158,7 @@ class Meek(Extension):
                 environment.overlay(**hash_jinja), name, *args, **kwargs
             )
 
-        environment.get_template = get_hash_or_curly_template
+        environment.get_template = inner
         default_context = defaultdict(
             dict,
             safe_load(yaml_source := (workdir / '.cookiecutter.yaml').read_text())[

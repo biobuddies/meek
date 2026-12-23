@@ -135,8 +135,8 @@ def replaced_mise_task(name: str, replacements: dict[str, str]) -> str:
     return task
 
 
-def tabr_with_local_flan(**replacements: str) -> str:
-    tabr = replaced_mise_task('tabr', {'mise flan TABR': 'flan TABR', **replacements})
+def tabr_with_local_flan(**kwargs: str) -> str:
+    tabr = replaced_mise_task('tabr', {'mise flan TABR': 'flan TABR', **kwargs})
     return f'flan() {{\n{verbatim_mise_task("flan")}\n}}\n{tabr}'
 
 
