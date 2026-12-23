@@ -205,6 +205,7 @@ def test_new_repository_not_django(
     assert_pyproject('project.version', '0')
     assert package['dependencies']['react'] == '^19.0.0'
     assert package['devDependencies']['vite'] == '^7.0.0'
+    assert_mise('tools.jq', '1')
     assert_mise('tools.rust', 'stable')
     assert 'test -z "${GITHUB_HEAD_REF:-}" || mise tplan main\nmise tapply "$@"\n' in assert_mise(
         'tasks.deploy.run'
