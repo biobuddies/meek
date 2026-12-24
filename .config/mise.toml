@@ -406,7 +406,7 @@ exit $return_code
 description = 'Cleanly squash and merge GitHub pull request by number or branch'
 quiet = true
 usage = '''
-arg "[target]" help="PR number or head branch (default: current branch)"
+arg "[target]" help="PR number or head branch (default: current branch); merges its stack up to here"
 flag "-R --repo <repository>" help="OWNER/REPO (default: origin)"
 '''
 run = '''
@@ -443,12 +443,19 @@ payload=$(jq -j '.body // ""' <<<"$pull" \
     " \
     | jq -Rse --argjson pull "$(jq -c '{number, title, sha: .head.sha}' <<<"$pull")" '
         select($pull.number and $pull.sha and $pull.title) | {
+            merge_action: "direct_merge",
             merge_method: "squash",
             sha: $pull.sha,
             commit_title: "\($pull.title) (#\($pull.number))",
             commit_message: .
         }')
-gh api "$path/$(jq -r .number <<<"$pull")/merge" --method PUT --input - <<<"$payload"
+path+=/$(jq -r .number <<<"$pull")/merge-async
+result=$(gh api "$path" --method PUT --input - <<<"$payload")
+while [[ $(jq -r .status <<<"$result") == pending && $SECONDS -lt 60 ]]; do
+    sleep 1
+    result=$(gh api "$path/$(jq -r .details.uuid <<<"$result")")
+done
+jq -e '., .status == "merged"' <<<"$result"
 '''
 
 [tasks.check-branch]

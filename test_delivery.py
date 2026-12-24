@@ -74,6 +74,7 @@ def test_clean_pr(
             ),
         ),
         *((('42',), '/42', case) for case in clean_pr_cases),
+        (('failed',), ' --method GET -f head=owner:failed', ('Details', 'Details')),
         (('missing',), ' --method GET -f head=owner:missing', (None, None)),
         (('ambiguous',), ' --method GET -f head=owner:ambiguous', (None, None)),
     ),
@@ -95,7 +96,12 @@ def test_merge(
         """
         echo "$*" >> calls
         case "$2" in
-            */merge) cat > payload ;;
+            */merge-async)
+                cat > payload
+                echo '{"status": "pending", "details": {"uuid": "1-2"}}' ;;
+            */merge-async/1-2)
+                status=$(grep --only-matching failed calls || echo merged)
+                jq --null-input --arg status "$status" '{$status}' ;;
             */42) echo "$PULL" ;;
             */pulls)
                 case "$*" in
@@ -123,11 +129,16 @@ def test_merge(
         assert result.returncode
         assert calls == [path + lookup]
         return
-    result.check_returncode()
-    assert calls == [path + lookup, f'{path}/42/merge --method PUT --input -']
+    assert result.returncode == ('failed' in arguments)
+    assert calls == [
+        path + lookup,
+        f'{path}/42/merge-async --method PUT --input -',
+        f'{path}/42/merge-async/1-2',
+    ]
     assert loads((tmp_path / 'payload').read_text()) == {
         'commit_message': expected,
         'commit_title': 'Fix (#42)',
+        'merge_action': 'direct_merge',
         'merge_method': 'squash',
         'sha': 'abc',
     }
