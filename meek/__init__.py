@@ -189,6 +189,7 @@ class Meek(Extension):
             'node_dependencies': default_context['node_dependencies'],
             'node_dev_dependencies': default_context['node_dev_dependencies'],
             'python_optional_dependencies': default_context['python_optional_dependencies'],
+            'python_packages': default_context.get('python_packages', []),
         })
         # Help new repositories run the workflow
         environment.globals['branch_trigger'] = (

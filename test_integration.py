@@ -292,6 +292,7 @@ def test_new_repository_publishes_to_pypi(
                 'github_actions_env': {},
                 'license': 'MPL-2.0',
                 'publish_to_pypi': True,
+                'python_packages': ['stacks'],
             }
         },
         has_django=False,
@@ -309,7 +310,7 @@ def test_new_repository_publishes_to_pypi(
     assert_pyproject('project.readme', 'README.md')
     assert_pyproject('project.urls.source', 'https://github.com/biobuddies/peppier')
     assert 'setuptools' not in assert_pyproject('project.optional-dependencies.pre-commit')
-    assert_pyproject('tool.setuptools.packages.find', {'include': ['peppier*']})
+    assert_pyproject('tool.setuptools.packages.find', {'include': ['peppier*', 'stacks*']})
     assert not (tmp_path / 'peppier.py').exists()
     assert (tmp_path / 'peppier' / '__init__.py').read_text() == '"""Peppier."""\n'
     assert (tmp_path / 'peppier' / 'py.typed').exists()
