@@ -1,6 +1,7 @@
-"""Test pull request cleanup and squash merges against a stub GitHub CLI."""
+"""Test pull request cleanup, replans, and squash merges against a stub GitHub CLI."""
 
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from json import dumps, loads
 from os import environ
 from pathlib import Path
@@ -142,3 +143,32 @@ def test_merge(
         'merge_method': 'squash',
         'sha': 'abc',
     }
+
+
+def test_replan(mock_executable: Callable[[str, str], None], tmp_path: Path):
+    workflow = safe_load(Path('{{cookiecutter.dot}}/.github/workflows/replan.hj.yaml').read_text())
+    for sha, runs in {
+        'old': [{'id': 1, 'created_at': f'{datetime.now(UTC) - timedelta(days=31):%FT%TZ}'}],
+        'missing': [],
+        'recent': [{'id': 2, 'created_at': f'{datetime.now(UTC) - timedelta(days=29):%FT%TZ}'}],
+    }.items():
+        (tmp_path / sha).write_text(dumps({'workflow_runs': runs}))
+    mock_executable(
+        'gh',
+        """
+        case "$2" in
+            */pulls*) printf '%s\\n' old missing recent ;;
+            *head_sha=*) jq --raw-output "$4" "${2##*=}" ;;
+            */runs/*/jobs) basename "${2%/jobs}" ;;
+            *) echo "$*" >> reruns ;;
+        esac
+        """,
+    )
+    check_call(
+        ['bash', '-eo', 'pipefail', '-c', workflow['jobs']['replan']['steps'][0]['run']],
+        cwd=tmp_path,
+        env={'GITHUB_REPOSITORY': 'owner/project', 'PATH': f'{tmp_path}:{environ["PATH"]}'},
+    )
+    assert (tmp_path / 'reruns').read_text() == (
+        'api --method POST repos/owner/project/actions/jobs/2/rerun\n'
+    )
