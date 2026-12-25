@@ -207,6 +207,8 @@ def test_new_repository_not_django(
     assert package['devDependencies']['vite'] == '^7.0.0'
     assert_mise('tools.jq', '1')
     assert_mise('tools.rust', 'stable')
+    assert_pyproject('project.dependencies', ['click', 'helicopyter'])
+    assert_mise('tasks.retire.run', 'python -m helicopyter.retire "$@"')
     assert 'test -z "${GITHUB_HEAD_REF:-}" || mise tplan main\nmise tapply "$@"\n' in assert_mise(
         'tasks.deploy.run'
     )
