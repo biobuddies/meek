@@ -1,0 +1,27 @@
+name: macOS environment
+
+on: # yamllint disable-line rule:truthy
+    pull_request:
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    environment:
+        runs-on: macos-15
+        steps:
+            - uses: actions/checkout@v7
+            - uses: jdx/mise-action@v4
+              with:
+                  experimental: true
+                  install: false
+            - run: mise set-environment
+            - run: |
+                  set -eu
+                  [[ $CONA == meek && $ENVI == github && $ORGN == biobuddies ]]
+                  [[ $GIHA == "$(git rev-parse HEAD)" && -n $TABR ]]
+                  [[ -z $FQDN && -z $ROLE ]]
+                  mise tabularize
