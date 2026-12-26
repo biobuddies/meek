@@ -11,6 +11,7 @@ import meek
 from meek.djlint_hash_jinja import curly, hashed, main, translate
 
 
+# TODO: Move precise_environment to peppier, except the workdir patch.
 @fixture
 def precise_environment(monkeypatch: MonkeyPatch) -> Callable[..., None]:
     def inner(**kwargs: str) -> None:
