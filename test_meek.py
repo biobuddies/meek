@@ -10,24 +10,15 @@ from pytest import CaptureFixture, MonkeyPatch, fixture, raises
 import meek
 from meek.djlint_hash_jinja import curly, hashed, main, translate
 
-MISSING = object()
-
 
 @fixture
 def precise_environment(monkeypatch: MonkeyPatch) -> Callable[..., None]:
     def inner(**kwargs: str) -> None:
         monkeypatch.setattr(meek, 'workdir', Path(kwargs.pop('PWD', '.')))
-        for key, value in (
-            dict.fromkeys(
-                ('CONA', 'GITHUB_REPOSITORY', 'GITHUB_REPOSITORY_OWNER', 'ORGN', 'VIRTUAL_ENV'),
-                MISSING,
-            )
-            | kwargs
-        ).items():
-            if value is MISSING:
-                monkeypatch.delitem(environ, key, raising=False)
-            else:
-                monkeypatch.setenv(key, value)  # pyrefly: ignore[bad-argument-type]
+        for key in tuple(environ):
+            monkeypatch.delenv(key)
+        for key, value in kwargs.items():
+            monkeypatch.setenv(key, value)
 
     return inner
 
