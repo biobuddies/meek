@@ -44,3 +44,18 @@ def test_workspace_setup(tmp_path: Path):
     assert f' caller={hook} ' in log.read_text()
     assert (home / '.claude/settings.json').samefile(settings)
     assert (tmp_path / '.claude/settings.json').samefile(settings)
+
+    check_call(['git', 'add', '.'], cwd=repository)
+    author = ['-c', 'user.email=test@example.com', '-c', 'user.name=Test']
+    check_call(['git', *author, 'commit', '--message=Test'], cwd=repository)
+    environment.update(
+        GIT_CONFIG_COUNT='1',
+        GIT_CONFIG_KEY_0=f'url.file://{repository}.insteadOf',
+        GIT_CONFIG_VALUE_0='https://github.com/biobuddies/meek',
+    )
+    fresh = tmp_path / 'fresh'
+    fresh.mkdir()
+    section = Path('README.md').read_text().split('### Claude Code on the web')[1]
+    claude = section.split('```sh')[1].split('```')[0]
+    check_call(['bash', '-c', claude], cwd=fresh, env=environment)
+    assert (fresh / '.claude/settings.json').samefile(fresh / 'meek/.claude/settings.json')

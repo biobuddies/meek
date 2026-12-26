@@ -126,7 +126,11 @@ In a multi-repo session, setup links `$HOME/code` to the workspace and `AGENTS.m
 ### Claude Code on the web
 
 ```sh
-grep -qs 'setup\.bash' .claude/hooks/session-start.sh || bash meek/.config/setup.bash
+grep -qs 'setup\.bash' .claude/hooks/session-start.sh || {
+    [ -d meek ] || git clone --depth 1 https://github.com/biobuddies/meek
+    bash meek/.config/setup.bash
+}
 ```
 
-The session start hook handles a single checkout. The fallback runs from the workspace root.
+The session start hook handles a single checkout. The fallback runs from the workspace root,
+cloning Meek when the session omits it.
