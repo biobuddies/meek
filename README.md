@@ -133,4 +133,4 @@ grep -qs 'setup\.bash' .claude/hooks/session-start.sh || {
 ```
 
 The session start hook handles a single checkout. The fallback runs from the workspace root,
-cloning Meek when the session omits it.
+cloning Meek as needed.
