@@ -8,6 +8,7 @@ from peppier import undent
 from pytest import fixture
 
 
+# TODO: Move mock_executable to peppier.
 @fixture
 def mock_executable(tmp_path: Path) -> Callable[[str, str], None]:
     """Write executable Bash stubs in the test's temporary directory."""
