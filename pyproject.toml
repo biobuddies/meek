@@ -44,6 +44,7 @@ pre-commit = [
 test = [
     'django',
     'helicopyter',
+    'peppier',
     'pytest',
     'pytest-cov',
     'pytest-httpserver',
