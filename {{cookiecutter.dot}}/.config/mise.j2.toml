@@ -48,8 +48,10 @@ ln -sfn "$(mise where github:github/gh-stack)" ~/.local/share/gh/extensions/gh-s
 # Unlike a tool postinstall, which a restored mise cache skips
 mirror=~/.terraform.d/plugins/registry.opentofu.org/cloudflare/cloudflare/5.27.0-startup.2
 if directory=$(mise where github:biobuddies/helicopyter 2>/dev/null); then
-    mkdir -p "$mirror"
-    ln -sfn "$directory" "$mirror/linux_amd64"
+    # mise 2026.12.19 adds .mise-install-options.toml, changing the hash of a linked directory
+    rm -rf "$mirror/linux_amd64"
+    mkdir -p "$mirror/linux_amd64"
+    ln -s "$directory"/terraform-provider-* "$mirror/linux_amd64"
 fi
 {% endif -%}
 """
