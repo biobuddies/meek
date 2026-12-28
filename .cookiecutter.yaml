@@ -20,4 +20,5 @@ default_context:
         test:
             - django
             - helicopyter
+            - peppier
             - pytest-httpserver

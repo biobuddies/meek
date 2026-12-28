@@ -74,6 +74,8 @@ pathspec==1.0.4
     # via
     #   djlint
     #   yamllint
+peppier==2026.51.2
+    # via meek (pyproject.toml)
 pluggy==1.6.0
     # via
     #   pytest

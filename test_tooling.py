@@ -723,23 +723,21 @@ def test_gitignore_sed_substitution(monkeypatch: MonkeyPatch, tmp_path: Path):
     assert meek.gitignore('Python').endswith('\n/site/ton/\n')
 
 
-def raise_http_error(_: Any) -> Any:
-    raise HTTPError(
-        'https://raw.githubusercontent.com/github/gitignore/main/Python.gitignore',
-        429,
-        'Too Many Requests',
-        None,  # pyrefly: ignore[bad-argument-type]
-        None,
-    )
-
-
-def test_gitignore_fallback_on_http_error(monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]):
+@mark.parametrize(
+    ('code', 'reason'), ((429, 'Too Many Requests'), (503, 'Backend.max_conn reached'))
+)
+def test_gitignore_fallback_on_http_error(
+    monkeypatch: MonkeyPatch, capsys: CaptureFixture[str], code: int, reason: str
+):
     existing_gitignore = '# header\n# hashes\n# Node=01d\n# Python=f00d\n# Logs\nlogs\n'
 
     def inner(path: Path) -> str:
         if path.name == '.gitignore':
             return existing_gitignore
         raise AssertionError(path)
+
+    def raise_http_error(url: str) -> Any:
+        raise HTTPError(url, code, reason, None, None)  # pyrefly: ignore[bad-argument-type]
 
     monkeypatch.setattr(meek.Path, 'read_text', inner)
     monkeypatch.setattr(meek, 'stderr', sys.stderr)
@@ -750,8 +748,7 @@ def test_gitignore_fallback_on_http_error(monkeypatch: MonkeyPatch, capsys: Capt
 
     assert result == '# Node=01d\n# Python=f00d\n# Logs\nlogs\n'
     assert captured.err == (
-        'Warning: skipping .gitignore update after GitHub fetch failed: '
-        'HTTP 429 Too Many Requests\n'
+        f'Warning: skipping .gitignore update after GitHub fetch failed: HTTP {code} {reason}\n'
     )
 
 

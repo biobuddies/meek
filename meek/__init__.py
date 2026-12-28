@@ -95,7 +95,7 @@ def gitignore(languages: str) -> str:
             for name in names
         ]
     except HTTPError as error:
-        if error.code not in {403, 429}:
+        if error.code not in {403, 429, 503}:
             raise
         stderr.write(
             'Warning: skipping .gitignore update after GitHub fetch failed: '
