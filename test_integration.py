@@ -4,13 +4,14 @@ import stat
 import tomllib
 from collections.abc import Callable
 from json import loads
-from os import environ, getenv
+from os import getenv
 from pathlib import Path
 from shlex import quote
 from shutil import which
 from subprocess import CalledProcessError, check_call, check_output
 from typing import Any
 
+from peppier import compact
 from pytest import fixture, mark, raises
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap
@@ -21,12 +22,12 @@ def downstream_environment(directory: Path, **kwargs: str) -> dict[str, str]:
     """Specify every variable passed to mise."""
     home = Path.home()
     cache = Path(getenv('XDG_CACHE_HOME', home / '.cache'))
-    return {
+    return compact({
         # Needed (some or all of the time) for completeness or correctness
         # So pre-commit-all stages changes and returns success instead of failing; revisit if we
         # move to pre-push
         'ENVI': 'local',
-        **({'GITHUB_TOKEN': token} if (token := getenv('GITHUB_TOKEN')) else {}),
+        'GITHUB_TOKEN': getenv('GITHUB_TOKEN'),
         'HOME': str(home),
         'MISE_TRUSTED_CONFIG_PATHS': str(directory),
         'ORGN': 'biobuddies',
@@ -44,7 +45,7 @@ def downstream_environment(directory: Path, **kwargs: str) -> dict[str, str]:
         ),
         # Claude Code on the Web workarounds
         **{
-            name: environ[name]
+            name: getenv(name)
             for name in (
                 'GIT_SSL_CAINFO',
                 'HTTPS_PROXY',
@@ -52,7 +53,6 @@ def downstream_environment(directory: Path, **kwargs: str) -> dict[str, str]:
                 'NO_PROXY',
                 'SSL_CERT_FILE',
             )
-            if name in environ
         },
         # Speedups: reuse the real home's caches and toolchains even when a test replaces HOME
         'CARGO_HOME': str(home / '.cargo'),
@@ -64,7 +64,7 @@ def downstream_environment(directory: Path, **kwargs: str) -> dict[str, str]:
         'RUSTUP_HOME': str(home / '.rustup'),
         'UV_CACHE_DIR': str(cache / 'uv'),
         **kwargs,
-    }
+    })
 
 
 def load_toml(file_path: Path) -> Callable[..., Any]:
@@ -125,13 +125,9 @@ def readme_bootstrap(tmp_path: Path) -> Callable[..., tuple[Path, Callable[..., 
         (tmp_path / '.gitignore').write_text((repository / '.gitignore').read_text())
         env = downstream_environment(
             tmp_path,
+            GITHUB_HEAD_REF=tag_or_branch if environment == 'github' else '',
             HOME=str(tmp_path.parent),
             PWD=str(tmp_path),
-            **(
-                {'GITHUB_HEAD_REF': tag_or_branch}
-                if tag_or_branch and environment == 'github'
-                else {}
-            ),
             **kwargs,
         )
         check_call(
@@ -238,6 +234,7 @@ def test_new_repository_not_django(
     assert steps[3]['run'].startswith('mise release\n')
     assert steps[5] == {
         'env': {'ENVI': '${{ github.head_ref || github.ref_name }}'},
+        'name': 'mise deploy $ENVI',
         'run': (
             'ENVI=$(mise envi)\n'
             '# shellcheck disable=SC2086 # Characters checked by mise envi.\n'
@@ -352,6 +349,7 @@ def test_new_repository_publishes_to_pypi(
     assert steps[4] == {'run': 'mise build'}
     assert steps[5] == {
         'env': {'ENVI': '${{ github.head_ref || github.ref_name }}'},
+        'name': 'mise deploy $ENVI',
         'run': (
             'ENVI=$(mise envi)\n'
             '# shellcheck disable=SC2086 # Characters checked by mise envi.\n'
