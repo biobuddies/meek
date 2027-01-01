@@ -75,8 +75,11 @@ def test_invalid_flan_stops_task(flan: str, task: str, tmp_path: Path):
         'GITHUB_ENV': str(tmp_path / 'github-env'),
         'GITHUB_STEP_SUMMARY': str(tmp_path / 'github-summary'),
     }
+    output = Path(env['GITHUB_ENV' if task == 'set-environment' else 'GITHUB_STEP_SUMMARY'])
+    output.write_text('existing content\n')
     with raises(CalledProcessError):
         check_output(['mise', task], env=env)
+    assert output.read_text() == 'existing content\n'
 
 
 @mark.parametrize('value', ('-n', 'two words', 'one;two', 'foo*'))
